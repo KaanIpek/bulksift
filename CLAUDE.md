@@ -482,7 +482,10 @@ reprint). Nothing is submitted. Not seen on a phone: the badge on a scanned
    sets, exactly one card with a Japanese character in its name. Adding them is a
    separate catalogue and US prices do not apply. A product decision, not a bug.
 4. **Price hosting.** Done 2026-11-24, see above and `docs/SETUP.md`.
-5. **Store submission.** The text is in App Store Connect as a draft. Left, all
+5. **Store submission.** Not the next step, and not to be proposed to the owner
+   as one: read the account section at the top of `RLDGames-Ops/CLAUDE.md`
+   (private) first; it comes before everything else in this item (owner,
+   2026-11-28). The text is in App Store Connect as a draft. Left, all
    needing the phone or the owner: six screenshots and one of the paywall, the
    content rights answer, the App Privacy questionnaire, and the owner's yes.
    The list is in `docs/STORE_LISTING.md`. Submit build 140 or later: 138 has
