@@ -459,6 +459,45 @@ look", which no build did - the badge was only ever set for an unsettled
 reprint). Nothing is submitted. Not seen on a phone: the badge on a scanned
 1st Edition card, and everything 139 had not proven.
 
+### 2026-11-28, last - every upload was mailing the owner a warning, and I never read it
+
+Builds 137, 138, 139 and 140 each drew Apple's **ITMS-90725** ("SDK version
+issue ... starting April 2027, apps must be built with the iOS 27 SDK"). It is
+a delivery warning, not a review: the builds are valid. But it is a mail to the
+owner per upload, and I reported four uploads as clean because I only looked at
+`processingState`. The warnings are readable:
+`GET /v1/apps/{id}/buildUploads` -> `attributes.state.warnings`. **Read that
+after every upload and say what it holds.**
+
+The cause was the runner: `macos-15` tops out at Xcode 26.3. The iOS job now
+runs on GitHub's `xcode-27` image (Xcode 27.2, Swift 6.4.2). Expo SDK 56 is not
+built for it and needed three things, found one failed archive at a time on a
+side branch with the upload switched off:
+
+1. five pods' resource bundles declare iOS 12.0-13.4 and Xcode 27 refuses
+   anything under 15.0;
+2. `expo-modules-jsi` 56.0.12 does not compile under Swift 6.4 (fixed upstream
+   in 56.0.13; the lockfile now has 56.0.14, nothing else moved);
+3. the script phase that builds ExpoModulesJSI.xcframework prints an `error:`
+   line for a compile that exited 0, and Xcode fails the archive on the word.
+
+1 and 3 live in `apps/mobile/plugins/withXcode27Pods.js`, which explains both.
+Proof it worked: run 46168569753 archived and exported, and the IPA's
+Info.plist reads `DTSDKName iphoneos27.2`, `MinimumOSVersion 16.4`.
+
+**Not proven:** nothing built this way has been uploaded, so whether Apple's
+mail is really gone is unknown until the next upload; and no Xcode 27 build has
+run on a phone - a new SDK can change how the app looks and behaves, so the
+next TestFlight build needs a real look before it is trusted. Build 140
+(Xcode 26.3) is still the one on the draft.
+
+Also seen while reading the IPA: the builds are version **0.1.0** (`app.json`)
+and the store version is **1.0**. The API let me attach them; whether a
+submission would accept the mismatch is not verified. Settle it before any
+submission is discussed.
+
+A trial run uses up a build number: the next upload will be 146 or later.
+
 ### Next, in the order I would do it
 
 1. **The remaining recognition gap — needs one real frame.** Holos and Special

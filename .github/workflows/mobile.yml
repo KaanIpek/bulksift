@@ -110,7 +110,11 @@ jobs:
 
   # -------------------------------------------------------------------- ios
   ios:
-    runs-on: macos-15
+    # GitHub's Xcode 27 image, not macos-15: every upload built with the iOS 26 SDK drew Apple's
+    # ITMS-90725 warning mail ("starting April 2027 ... must be built with the iOS 27 SDK"), four in a
+    # row on builds 137-140. Expo SDK 56 needs two fixes to archive here, both in
+    # apps/mobile/plugins/withXcode27Pods.js, plus expo-modules-jsi 56.0.13 or later.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
