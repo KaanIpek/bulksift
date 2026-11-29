@@ -22,6 +22,10 @@
       "permissions": [
         "android.permission.CAMERA"
       ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "com.google.android.gms.permission.AD_ID"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0b0e14"
@@ -56,8 +60,16 @@
           "userTrackingPermission": "Allow tracking so the free scan videos can show relevant ads. Declining does not reduce the scans you earn - the ads are just less relevant."
         }
       ],
-      "expo-audio",
-      "./plugins/withXcode27Pods"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "./plugins/withXcode27Pods",
+      "./plugins/withAndroidMinSdk"
     ]
   }
 }

@@ -292,6 +292,8 @@ export default function ScannerScreen({
    */
   const busy = useMemo(() => createSynchronizable(false), []);
   const active = useMemo(() => createSynchronizable(false), []);
+  /** Set once `Frame.getPixelBuffer` has refused; see the worklet below. */
+  const viaPlane = useMemo(() => createSynchronizable(false), []);
 
   useEffect(() => {
     active.setBlocking(scanning && engine != null);
@@ -591,15 +593,46 @@ export default function ScannerScreen({
         // serialiser underneath does understand ArrayBuffers and copies one
         // with a single memcpy, so it is called directly. The copy happens now,
         // synchronously, which is what makes disposing the frame below safe.
-        const pixels = globalThis._createSerializable(
-          frame.getPixelBuffer(),
-          undefined,
-        ) as ArrayBuffer;
+        //
+        // WHERE THE PIXELS COME FROM, AND THE SECOND PLACE.
+        //
+        // `frame.getPixelBuffer()` is the whole image in one block. On Android
+        // the camera library gets it by locking the frame's HardwareBuffer for
+        // reading - a buffer the camera stack has already locked once to give
+        // out the frame. Graphics drivers that allow a second read lock hand
+        // the pixels over; one that does not throws "Failed to read
+        // HardwareBuffer bytes!" on every single frame, the preview keeps
+        // running, and nothing is ever recognised. The Android emulator's
+        // driver is one that does not (1,086 frames in a minute, none read,
+        // 2026-11-29). Whether any real phone's is, nobody here has measured.
+        //
+        // An RGB frame on Android is also offered as a single plane, backed by
+        // the buffer the camera stack mapped itself - no second lock. So when
+        // the first way throws and there is exactly one plane, that plane is
+        // read instead, with ITS stride, and the choice is remembered so the
+        // exception is paid once and not thirty times a second. iOS reports no
+        // planes for an RGB frame, so there the original error still surfaces.
+        let source: ArrayBuffer | null = null;
+        let stride = frame.bytesPerRow;
+        if (!viaPlane.getBlocking()) {
+          try {
+            source = frame.getPixelBuffer();
+          } catch (e) {
+            if (frame.getPlanes().length !== 1) throw e;
+            viaPlane.setBlocking(true);
+          }
+        }
+        if (source == null) {
+          const plane = frame.getPlanes()[0];
+          source = plane.getPixelBuffer();
+          stride = plane.bytesPerRow;
+        }
+        const pixels = globalThis._createSerializable(source, undefined) as ArrayBuffer;
         scheduleOnRN(deliver, pixels, {
           pixelFormat: frame.pixelFormat,
           width: frame.width,
           height: frame.height,
-          bytesPerRow: frame.bytesPerRow,
+          bytesPerRow: stride,
         });
       } catch (e) {
         scheduleOnRN(reportFrameProblem, `frame error: ${String(e)}`);
@@ -609,7 +642,7 @@ export default function ScannerScreen({
       }
     };
     return handler;
-  }, [active, busy, deliver, reportFrameProblem]);
+  }, [active, busy, viaPlane, deliver, reportFrameProblem]);
 
   const frameOutput = useFrameOutput({
     targetResolution: TARGET_RESOLUTION,

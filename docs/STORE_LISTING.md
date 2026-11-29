@@ -96,6 +96,18 @@ Two sentences in the sorting paragraph changed for accuracy, not for audience:
   the release build - which means real card photographs inside the binary and
   in this public repository, and is the owner's call. The notes in App Store
   Connect have NOT been changed.
+- **Every build declared background audio and a microphone it never uses.**
+  Found 2026-11-29 in the Info.plist of a built IPA: `UIBackgroundModes =
+  [audio]` and `NSMicrophoneUsageDescription = "Allow BulkSift to access your
+  microphone"`. Neither was asked for anywhere in this repository - they are
+  the defaults of the `expo-audio` config plugin, which the app lists only to
+  play four short sounds. Apple rejects a background-audio declaration with no
+  feature that needs it (guideline 2.5.4), and a microphone string with no
+  microphone feature invites the question. The plugin is now configured with
+  `microphonePermission: false` and `enableBackgroundPlayback: false`
+  (`app.json`). Builds 137-140 all carry both; **submit a build made after
+  2026-11-29.** The same defaults put RECORD_AUDIO and two foreground-service
+  permissions in the Android manifest; see `docs/PLAY.md`.
 - **The support address did not exist.** The Support URL and the Privacy
   Policy both told people to write to an address at `bulksift.app`, a domain
   that was never registered (`nslookup`: non-existent domain) - the same

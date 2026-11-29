@@ -6,6 +6,14 @@ plugins {
 group = 'com.rldgames.bulksift'
 version = '1.0.0'
 
+// The ABIs the app itself is being built for. Every React Native module reads
+// this same property; without it a one-ABI emulator build compiles this library
+// four times.
+def reactNativeArchitectures() {
+  def value = rootProject.getProperties().get("reactNativeArchitectures")
+  return value ? value.split(",") : ["armeabi-v7a", "x86", "x86_64", "arm64-v8a"]
+}
+
 android {
   namespace "expo.modules.bulksiftdetect"
 
@@ -18,6 +26,10 @@ android {
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
+
+    ndk {
+      abiFilters(*reactNativeArchitectures())
+    }
 
     externalNativeBuild {
       cmake {

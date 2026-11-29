@@ -25,6 +25,7 @@ import {
 } from '@bulksift/core';
 
 import { isNativeAvailable, nativeDescriber, nativeStages } from '../modules/bulksift-detect';
+import { toWorkGrid } from './frame';
 
 const FRAMES_ASSET = require('../assets/dev/testframes.bin');
 // Metro hands back the parsed object for .json requires.
@@ -140,9 +141,16 @@ export async function runSelfTest(scanner: Scanner): Promise<SelfTestResult> {
  * is in elements rather than bytes, that an output buffer is the caller's and
  * not a copy that is thrown away. Those mistakes do not crash; they return
  * plausible garbage. So the same frames go through both paths here and the
- * answers must be IDENTICAL: the corners of the card, and all 96 descriptor
- * bytes. "Close" would mean the glue is wrong in a way that happens to be
- * small on four frames.
+ * answers must be IDENTICAL: every cell of the work grid, the corners of the
+ * card, and all 96 descriptor bytes. "Close" would mean the glue is wrong in a
+ * way that happens to be small on four frames.
+ *
+ * The TypeScript side is `toWorkGrid`, the function the scan screen falls back
+ * to when the module is missing - NOT the detector's own `downscale`. The first
+ * version of this check compared against `downscale` and reported corners up to
+ * 6.5 px apart on a correct build: the two build different grids (one samples
+ * every second pixel, one averages them all), and the native core is a port of
+ * the first.
  *
  * Written for the Android module, whose glue (JNI over direct buffers) shares
  * nothing with the iOS one. It runs on iOS too and should say the same thing.
@@ -177,11 +185,25 @@ function nativeCheck(
   for (let i = 0; i < meta.count; i++) {
     const view = new Uint8Array(bytes.buffer, i * frameBytes, frameBytes);
 
-    const ref = detectCard(view, width, height, { channels });
+    const ts = toWorkGrid(
+      view,
+      { pixelFormat: 'rgb-rgb-8-bit', width, height, bytesPerRow: width * channels },
+      320,
+    ).grid;
+    const ref = detectCard(view, width, height, { channels, work: ts });
     const nat = nativeStages(view, layout, 320, 2, 0.004, 1.1);
     if (!ref || !nat) {
       out.push(`native frame ${i}: ${!nat ? 'native stages declined' : 'no card in the reference'}`);
       continue;
+    }
+
+    let gridOff = nat.grid.w === ts.w && nat.grid.h === ts.h && nat.grid.scale === ts.scale
+      ? 0 : Infinity;
+    if (gridOff === 0) {
+      for (let k = 0; k < ts.gray.length; k++) {
+        const d = Math.abs(nat.grid.gray[k] - ts.gray[k]);
+        if (d > gridOff) gridOff = d;
+      }
     }
     const got = detectCard(view, width, height, {
       channels,
@@ -211,9 +233,14 @@ function nativeCheck(
       }
     }
 
-    const ok = quadOff === 0 && bits === 0;
+    const ok = gridOff === 0 && quadOff === 0 && bits === 0;
     if (ok) same++;
-    else out.push(`native frame ${i}: quad off by ${quadOff} px, descriptor ${bits} bits apart`);
+    else {
+      out.push(
+        `native frame ${i}: grid off by ${gridOff}, quad off by ${quadOff} px, ` +
+        `descriptor ${bits} bits apart`,
+      );
+    }
 
     if (describer && read) {
       let t = Date.now();

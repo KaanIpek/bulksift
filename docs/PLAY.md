@@ -50,9 +50,11 @@ in `src/ads.ts` says why:
 
 1. the rewarded unit id in `src/ads.ts`;
 2. `androidAppId` beside `iosAppId` in `app.json`;
-3. delete the exclude in `package.json`.
+3. delete the exclude in `package.json`;
+4. take `com.google.android.gms.permission.AD_ID` out of `blockedPermissions`
+   in `app.json`, and change the Ads and Data safety answers below.
 
-And a fourth nobody would guess: **the ads library does not compile on Android
+And one nobody would guess: **the ads library does not compile on Android
 as installed.** `react-native-google-mobile-ads` 16.4.0 pulls
 `play-services-ads` 25.4.0, which was built with a newer Kotlin than React
 Native 0.85's compiler reads ("Module was compiled with an incompatible version
@@ -79,6 +81,27 @@ One thing to check when 5 is done, on a device: RevenueCat names a Play
 subscription `productId:basePlanId`. `plans.ts` and `subscribe()` match on the
 identifier the store returns, and `CREDIT_PACKS` is keyed by plain product ids -
 the packs should be fine, the subscription ids have not been seen.
+
+## Permissions
+
+Read out of the merged manifest of a built app, not out of `app.json` - four of
+the first build's thirteen were asked for by nobody in this repository:
+
+| Permission | From | Kept? |
+|---|---|---|
+| CAMERA | the app | yes |
+| INTERNET, ACCESS_NETWORK_STATE | React Native | yes |
+| VIBRATE | expo-haptics | yes |
+| WAKE_LOCK, MODIFY_AUDIO_SETTINGS | expo-audio | yes - normal permissions |
+| com.android.vending.BILLING | RevenueCat | yes - Play will not let products be created without it |
+| RECORD_AUDIO | expo-audio's default | **removed** (`recordAudioAndroid: false`). The app never records. |
+| FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK | expo-audio's default | **removed** (`enableBackgroundPlayback: false`). Play asks for a declaration and a demo video for each foreground-service type. |
+| SYSTEM_ALERT_WINDOW | the Expo template (dev menu) | **removed** (`blockedPermissions`) |
+| com.google.android.gms.permission.AD_ID | RevenueCat's SDK | **removed** (`blockedPermissions`) - while it is there, Play wants an advertising-ID declaration and the Data safety form has to say device IDs are collected. **Unblock it in the release that turns AdMob on**: the ads SDK needs it. |
+
+`app.json` cannot hold a comment, so this table is where the reasons live. The
+CI job prints the built bundle's list on every run; read it when a dependency
+is added or upgraded.
 
 ## Store listing
 
