@@ -1,6 +1,7 @@
 # BulkSift
 
-A US-market Pokémon TCG bulk scanner for iOS. Prop the phone over a table, pass
+A US-market Pokémon TCG bulk scanner for iOS, and since 2026-11-29 for Android
+(built, never shipped - `docs/PLAY.md`). Prop the phone over a table, pass
 cards under it, and each one is recognised **entirely on the device** — no
 network, no account, no per-scan server call — and lands in a collection with
 its market price.
@@ -498,6 +499,75 @@ submission is discussed.
 
 A trial run uses up a build number: the next upload will be 146 or later.
 
+### 2026-11-29 - an Android build, and four defects it found in the iOS ones
+
+The owner said to prepare the app for Google Play. Until that day it was an
+iOS app in more than name: the C++ recognition core was linked on iOS only, the
+ad and purchase keys were iOS keys, and the first Android build did not compile
+(the ads library) and would not have survived its splash screen if it had.
+
+**What exists now.** Everything is in `docs/PLAY.md`; the short version:
+
+- `apps/mobile/modules/bulksift-detect/android/` - the same C++ files as iOS,
+  compiled out of `../ios`, behind Kotlin and JNI. No third copy of the core.
+- Ads and purchases report themselves unconnected on Android, because there is
+  no AdMob Android app and no Play billing yet. The ads library is left out of
+  the Android build entirely; why, and the three changes that turn it back on
+  together, are on `REWARDED_UNIT_ANDROID` in `src/ads.ts`.
+- Minimum Android 8.0 (`plugins/withAndroidMinSdk.js`). At the default the
+  camera delivers a preview and not one readable frame.
+- A second way to read a frame (`ScannerScreen.tsx`, the worklet): one graphics
+  driver refused the first on every frame.
+- The CI job builds an `.aab`, stamps a version code, and reads the bundle for
+  16 KB alignment and its permission list. `build_ios=false` gives an
+  Android-only run.
+
+**Measured, on an x86_64 emulator, release build** (`EXPO_PUBLIC_SELF_TEST=1`
+puts the self-test in a release bundle; nothing in CI sets it):
+
+| | TypeScript | C++ through JNI |
+|---|---|---|
+| detect (grid + blobs) | 80-145 ms | 1.8-3.1 ms |
+| rectify + describe | 121-251 ms for two reads | 9.3-15.9 ms for one |
+| search, 25,655 rows | not measured (the self-test searches natively) | 0.9-2.6 ms |
+
+Ranges are across four runs of four frames. An emulator is the slowest
+hardware this will meet, and the ratio is the point, not the milliseconds.
+
+4 of 4 fixture frames come out **identical** to the TypeScript through the
+Android glue: every grid cell, the four corners, all 96 descriptor bytes. That
+check is in `selfTest.ts` and exists because the desktop parity suite cannot
+see a platform's glue. Its first version compared against the wrong TypeScript
+function and reported a correct build as 6.5 px off - a reference is part of
+the measurement.
+
+**Not measured, and it is most of what matters:** no Android phone has run
+this. No real lens, no real card, no haptic motor, no speaker; the emulator's
+own interface stalled under its software renderer while the app ran, which says
+nothing either way about a phone. The frame fallback is proven on the one
+driver that needed it and unproven everywhere else.
+
+**Four things wrong with every iOS build so far, found on the way.** None has
+been in front of a reviewer. All are fixed in the repository; **any submission
+needs a build made after this date.**
+
+1. **The review notes sent the reviewer to a button that ended the app.**
+   "Run engine self-test" was drawn in release builds, where the self-test does
+   not exist. Details and what the notes need: `docs/STORE_LISTING.md`.
+2. **The support address was at a domain nobody registered.**
+3. **`UIBackgroundModes = [audio]`** - a default of the `expo-audio` plugin.
+   Apple rejects that declaration without a feature behind it.
+4. **A microphone usage string** for a microphone the app never opens - same
+   plugin, same default.
+
+3 and 4 were found by reading the Info.plist of a built IPA; 1 by searching a
+shipped bundle for strings. Neither is visible from the source, where the
+plugin line was one word. **Read the artifact.**
+
+Not done, all the owner's: a Play app record, an upload key, the first upload,
+twelve testers, an AdMob Android app, Play products and the RevenueCat
+credential. `docs/PLAY.md` has the order.
+
 ### Next, in the order I would do it
 
 1. **The remaining recognition gap — needs one real frame.** Holos and Special
@@ -527,10 +597,14 @@ A trial run uses up a build number: the next upload will be 146 or later.
    2026-11-28). The text is in App Store Connect as a draft. Left, all
    needing the phone or the owner: six screenshots and one of the paywall, the
    content rights answer, the App Privacy questionnaire, and the owner's yes.
-   The list is in `docs/STORE_LISTING.md`. Submit build 140 or later: 138 has
-   an unpriced subscribe button, and 139 does not do what the description now
-   says about 1st Edition cards.
+   The list is in `docs/STORE_LISTING.md`. **No build that exists today can
+   be submitted**: 137-140 all carry the four defects of 2026-11-29 above, and
+   the review notes in App Store Connect still describe a button that no
+   release build has.
 6. **AdMob payment profile**, or the rewarded unit serves nothing.
+7. **Google Play.** Built and drafted, nothing created or uploaded:
+   `docs/PLAY.md`. The first step that is not the owner's alone is a real
+   Android phone with a card under it.
 
 ---
 

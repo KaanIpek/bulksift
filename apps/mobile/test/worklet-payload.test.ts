@@ -85,14 +85,24 @@ for (const call of calls) {
  * Only the native serialiser understands ArrayBuffers, so it has to be called
  * before the hop.
  */
-if (!/_createSerializable\(\s*\n?\s*frame\.getPixelBuffer\(\)/.test(source)) {
+/*
+ * Since 2026-11-29 the buffer has two possible origins - the frame, or its one
+ * plane when a graphics driver refuses the frame - so it is held in `source`
+ * first. What this guards is unchanged and is checked on the hop itself: the
+ * thing handed to `deliver` must be `pixels`, and `pixels` must be the native
+ * serialiser's output, whichever origin `source` had.
+ */
+const serialised =
+  /const\s+pixels\s*=\s*globalThis\._createSerializable\(\s*source\s*,/.test(source);
+const handedOver = /scheduleOnRN\(\s*deliver\s*,\s*pixels\s*,/.test(source);
+if (!serialised || !handedOver) {
   console.log('FAIL  pixels are not serialised natively before crossing threads');
   failed++;
 } else {
   console.log('OK   pixels serialised natively before crossing threads');
 }
 
-if (/scheduleOnRN\([^)]*frame\.getPixelBuffer\(\)/.test(source)) {
+if (/scheduleOnRN\([^)]*(getPixelBuffer\(\)|\bsource\b)/.test(source)) {
   console.log('FAIL  a bare ArrayBuffer is passed to scheduleOnRN - it arrives empty');
   failed++;
 } else {

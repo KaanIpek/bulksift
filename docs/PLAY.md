@@ -4,7 +4,7 @@ Started 2026-11-29, when the owner said to prepare the Android version. **There
 is no Play app record yet.** Creating one, generating an upload key and starting
 a closed test are the owner's yes, not a build step - see "What is not done".
 
-Why Play at all, and why first: `CLAUDE.md`, 2026-11-29.
+Why Play, and why now, is in the studio's private notes (`RLDGames-Ops/CLAUDE.md`), not here.
 
 ## What Play asks of this account
 
