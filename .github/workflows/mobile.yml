@@ -58,8 +58,6 @@ jobs:
     # Off by default: the immediate need is TestFlight, and a red Android job
     # next to a green iOS one teaches you to ignore the red.
     if: ${{ inputs.build_android }}
-    # TRIAL BRANCH ONLY - a failed trial must not mail the owner. Not on main.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -190,8 +188,6 @@ jobs:
     # test is on the event first. `inputs.build_ios != false` would not do: an
     # absent input compares equal to false in an Actions expression.
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios }}
-    # TRIAL BRANCH ONLY - a failed trial must not mail the owner. Not on main.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 

@@ -26,6 +26,12 @@ Every 64-bit native library must be aligned for **16 KB pages**. The CI job
 opens the built bundle and reads each library's ELF headers; it fails if one is
 not.
 
+**The bundle as CI built it** (run 46250940378, 2026-11-29, version code 147,
+upload off): 46 64-bit libraries, all 46 aligned for 16 KB; seven permissions,
+the ones in the table below; 150.5 MB for all four ABIs together, which is not
+what a phone downloads. Debug-signed, so not uploadable - there is no upload
+key yet. The build takes about 26 minutes on a free Linux runner.
+
 ## What differs on Android, and where it lives
 
 | | iOS | Android | Where |

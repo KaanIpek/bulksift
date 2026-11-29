@@ -564,6 +564,14 @@ needs a build made after this date.**
 shipped bundle for strings. Neither is visible from the source, where the
 plugin line was one word. **Read the artifact.**
 
+Checked the same way afterwards, on a trial archive with the upload switched
+off (run 46250940378, build 147, Xcode 27.2): no `UIBackgroundModes`, no
+microphone string, and the only usage strings left are the camera and
+tracking. Not checked, because it needs a phone: that the self-test row is
+really gone from a release build's Settings, and that the four sounds still
+play with background audio switched off. Trial runs use build numbers: the
+next upload will be 148 or later.
+
 Not done, all the owner's: a Play app record, an upload key, the first upload,
 twelve testers, an AdMob Android app, Play products and the RevenueCat
 credential. `docs/PLAY.md` has the order.
