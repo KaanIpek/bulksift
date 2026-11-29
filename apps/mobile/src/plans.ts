@@ -125,16 +125,26 @@ export function ctaLabel(p: Plan): string {
   return p.trialDays ? `Try ${days(p.trialDays)} free` : `Subscribe for ${planLine(p)}`;
 }
 
+/** Which store took the money, because that is where it is cancelled. */
+export type Billing = 'apple' | 'google';
+
 /**
  * The sentence under the button: what is charged, when, and how it stops.
  *
- * These are the disclosures Apple's guideline 3.1.2 asks for, in one place and
+ * These are the disclosures Apple's guideline 3.1.2 asks for - and Google
+ * Play's subscriptions policy asks for the same three - in one place and
  * tested, so a redesign of the screen cannot quietly drop one.
+ *
+ * "How it stops" names the store, and has to name the right one: telling a
+ * Play subscriber to look in App Store settings is an instruction that cannot
+ * be followed, on the one sentence a reviewer reads for accuracy.
  */
-export function termsLine(p: Plan): string {
+export function termsLine(p: Plan, billing: Billing = 'apple'): string {
   const charge = p.trialDays
     ? `Free for ${days(p.trialDays)}, then ${p.price} every ${p.period}.`
     : `${p.price} every ${p.period}.`;
-  return `${charge} Renews automatically until you cancel. `
-    + 'Cancel any time in your App Store account settings.';
+  const where = billing === 'google'
+    ? 'Cancel any time in Google Play, under Payments & subscriptions.'
+    : 'Cancel any time in your App Store account settings.';
+  return `${charge} Renews automatically until you cancel. ${where}`;
 }

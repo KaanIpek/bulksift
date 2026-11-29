@@ -79,6 +79,29 @@ Two sentences in the sorting paragraph changed for accuracy, not for audience:
   render of that screen with sample prices - a stand-in for looking at, not the
   review screenshot, which should come from the phone with the store's prices.
 - **The App Privacy questionnaire** below; it has no public API.
+- **The review notes send the reviewer to a button that crashed the app.**
+  Found 2026-11-29. They say "Settings > Diagnostics > Run engine self-test
+  replays bundled card frames". No release build has ever contained the
+  self-test or its frames: `metro.config.js` resolves both to nothing in a
+  production bundle, and the frames are gitignored, so CI could not have
+  bundled them anyway. The button was drawn regardless and called an
+  undefined function - an uncaught error in a touch handler, which ends a
+  release build's process. Builds 138, 139 and 140 all have it; checked by
+  reading the strings of a shipped bundle. From the next build the button is
+  only drawn where the test exists (so: not in a release build), which stops
+  the crash and makes the notes merely wrong instead of dangerous. **Before
+  any submission, one of two things:** rewrite the notes around what a
+  reviewer can do without a card (search the catalogue and add a card by
+  hand; point the camera at a card picture on a screen), or ship frames in
+  the release build - which means real card photographs inside the binary and
+  in this public repository, and is the owner's call. The notes in App Store
+  Connect have NOT been changed.
+- **The support address did not exist.** The Support URL and the Privacy
+  Policy both told people to write to an address at `bulksift.app`, a domain
+  that was never registered (`nslookup`: non-existent domain) - the same
+  never-bought domain an earlier privacy link pointed at. Changed 2026-11-29 to
+  the studio address the other apps' pages use. The pages go live with the
+  next push that touches `docs/`.
 
 ## Name, subtitle, promotional text, description, keywords
 
@@ -140,7 +163,9 @@ That is true, and it has to stay true: rewards must not depend on the answer.
 ## Review notes
 
 In `tools/store_listing.py` (`REVIEW_NOTES`). They tell the reviewer how to test
-without owning a card: Settings > Diagnostics > Run engine self-test.
+without owning a card: Settings > Diagnostics > Run engine self-test. **That is
+not true of any release build** - see "What is still missing" above. Do not
+submit with these notes as they are.
 
 ---
 

@@ -71,7 +71,12 @@ function load(): void {
 }
 
 function tap(kind: 'light' | 'warn' | 'success'): void {
-  if (Platform.OS !== 'ios') return;
+  // Android too, since 2026-11-29. The pull signal has to survive a muted
+  // phone there as much as on an iPhone, and the store text promises "a tap in
+  // your hand". NOT FELT ON A REAL ANDROID PHONE YET: an emulator has no motor,
+  // and Android vibration is coarser than the Taptic Engine - if one buzz per
+  // card turns out to be too much, 'light' is the one to drop there.
+  if (Platform.OS === 'web') return;
   const h = hapticsSdk<{
     impactAsync: (s: string) => Promise<void>;
     notificationAsync: (t: string) => Promise<void>;

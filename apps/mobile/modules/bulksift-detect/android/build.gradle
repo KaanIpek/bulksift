@@ -1,0 +1,40 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.rldgames.bulksift'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.bulksiftdetect"
+
+  // The app's NDK, not whichever one this Gradle plugin version would pick by
+  // default: a second NDK is a 2 GB download on every clean CI runner.
+  if (rootProject.ext.has("ndkVersion")) {
+    ndkVersion rootProject.ext.ndkVersion
+  }
+
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+
+    externalNativeBuild {
+      cmake {
+        // c++_static: nothing C++ crosses this library's boundary (JNI is C),
+        // so it carries its own runtime and cannot clash with React Native's.
+        //
+        // FLEXIBLE_PAGE_SIZES: Google Play refuses an app that targets Android
+        // 15 or later unless every .so in it is aligned for 16 KB pages. NDK 27
+        // still aligns to 4 KB unless asked.
+        arguments "-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+      }
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+    }
+  }
+}

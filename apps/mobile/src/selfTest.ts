@@ -24,6 +24,8 @@ import {
   type Scanner,
 } from '@bulksift/core';
 
+import { isNativeAvailable, nativeDescriber, nativeStages } from '../modules/bulksift-detect';
+
 const FRAMES_ASSET = require('../assets/dev/testframes.bin');
 // Metro hands back the parsed object for .json requires.
 const FRAMES_META = require('../assets/dev/testframes.json');
@@ -125,5 +127,115 @@ export async function runSelfTest(scanner: Scanner): Promise<SelfTestResult> {
     `search x2 ${(tSearch / n).toFixed(0)} ms`,
   );
 
+  lines.push(...nativeCheck(bytes, meta, scanner));
+
   return { total: meta.count, correct, lines };
+}
+
+/**
+ * The native core against the TypeScript, on this device.
+ *
+ * The desktop parity suite proves the C++ equals the TypeScript. It cannot
+ * prove that a platform's glue hands the C++ the right memory - that a length
+ * is in elements rather than bytes, that an output buffer is the caller's and
+ * not a copy that is thrown away. Those mistakes do not crash; they return
+ * plausible garbage. So the same frames go through both paths here and the
+ * answers must be IDENTICAL: the corners of the card, and all 96 descriptor
+ * bytes. "Close" would mean the glue is wrong in a way that happens to be
+ * small on four frames.
+ *
+ * Written for the Android module, whose glue (JNI over direct buffers) shares
+ * nothing with the iOS one. It runs on iOS too and should say the same thing.
+ */
+function nativeCheck(
+  bytes: Uint8Array,
+  meta: { width: number; height: number; channels: 3 | 4; count: number },
+  scanner: Scanner,
+): string[] {
+  if (!isNativeAvailable) return ['native core: not linked - TypeScript only'];
+
+  const { width, height, channels } = meta;
+  const frameBytes = width * height * channels;
+  const layout = {
+    width,
+    height,
+    bytesPerRow: width * channels,
+    bytesPerPixel: channels,
+    rOff: 0,
+    gOff: 1,
+    bOff: 2,
+  };
+
+  const out: string[] = [];
+  let same = 0;
+  let tStages = 0;
+  let tDescribe = 0;
+  let tSearch = 0;
+  let timed = 0;
+  const REPEAT = 10;
+
+  for (let i = 0; i < meta.count; i++) {
+    const view = new Uint8Array(bytes.buffer, i * frameBytes, frameBytes);
+
+    const ref = detectCard(view, width, height, { channels });
+    const nat = nativeStages(view, layout, 320, 2, 0.004, 1.1);
+    if (!ref || !nat) {
+      out.push(`native frame ${i}: ${!nat ? 'native stages declined' : 'no card in the reference'}`);
+      continue;
+    }
+    const got = detectCard(view, width, height, {
+      channels,
+      work: nat.grid,
+      blobs: nat.components,
+    });
+
+    let quadOff = got ? 0 : Infinity;
+    if (got) {
+      for (let k = 0; k < 4; k++) {
+        quadOff = Math.max(
+          quadOff,
+          Math.abs(got.quad[k].x - ref.quad[k].x),
+          Math.abs(got.quad[k].y - ref.quad[k].y),
+        );
+      }
+    }
+
+    const want = describeCard(rectify(view, width, height, ref.quad, CANON_W, CANON_H, channels));
+    const describer = nativeDescriber(view, layout);
+    const read = describer ? describer(ref.quad, false) : null;
+    let bits = read ? 0 : -1;
+    if (read) {
+      for (let b = 0; b < want.length; b++) {
+        let x = want[b] ^ read.desc[b];
+        while (x) { bits += x & 1; x >>= 1; }
+      }
+    }
+
+    const ok = quadOff === 0 && bits === 0;
+    if (ok) same++;
+    else out.push(`native frame ${i}: quad off by ${quadOff} px, descriptor ${bits} bits apart`);
+
+    if (describer && read) {
+      let t = Date.now();
+      for (let r = 0; r < REPEAT; r++) nativeStages(view, layout, 320, 2, 0.004, 1.1);
+      tStages += Date.now() - t;
+      t = Date.now();
+      for (let r = 0; r < REPEAT; r++) describer(ref.quad, false);
+      tDescribe += Date.now() - t;
+      t = Date.now();
+      for (let r = 0; r < REPEAT; r++) scanner.searchFor(read.desc);
+      tSearch += Date.now() - t;
+      timed += REPEAT;
+    }
+  }
+
+  out.unshift(`native core: ${same}/${meta.count} frames identical to the TypeScript`);
+  if (timed) {
+    out.push(
+      `native: stages ${(tStages / timed).toFixed(1)} ms · ` +
+      `describe ${(tDescribe / timed).toFixed(1)} ms · ` +
+      `search ${(tSearch / timed).toFixed(1)} ms`,
+    );
+  }
+  return out;
 }

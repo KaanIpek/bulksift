@@ -1,0 +1,4 @@
+# Local build output. The Android project above this one is generated and ignored;
+# this module is source, so its build directories need their own rule.
+.cxx/
+build/

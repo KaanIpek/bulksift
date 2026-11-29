@@ -31,7 +31,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -90,7 +90,11 @@ declare global {
  * runs Hermes without bytecode or optimisations, so its timings say very little
  * about what a shipped app does.
  */
-const RUN_SELF_TEST = __DEV__;
+// A release build made with EXPO_PUBLIC_SELF_TEST=1 runs it too: release is the
+// only build whose timings mean anything, and the only one an emulator can run
+// without a bundler beside it. No CI job sets it. metro.config.js reads the same
+// variable to decide whether the test frames are bundled at all.
+const RUN_SELF_TEST = __DEV__ || process.env.EXPO_PUBLIC_SELF_TEST === '1';
 
 /**
  * How small a card may get before "move closer" is worth saying.
@@ -628,7 +632,7 @@ export default function ScannerScreen({
           leaves the device.
         </Text>
         <Text style={styles.muted}>
-          iOS will ask next. It only asks once.
+          {Platform.OS === 'android' ? 'Android' : 'iOS'} will ask next. It only asks once.
         </Text>
         <Button
           label="Turn on the camera"

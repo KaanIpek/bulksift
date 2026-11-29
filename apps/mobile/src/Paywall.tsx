@@ -17,7 +17,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+} from 'react-native';
 
 import { LIMITS, type Entitlement } from './entitlement';
 import {
@@ -33,7 +35,16 @@ export type PaywallReason =
   | 'out-of-scans' | 'collections' | 'export' | 'browse' | 'settings' | 'welcome';
 
 /** Where the two documents Apple requires beside a subscription live. */
+/*
+ * Apple's standard licence agreement, which is the terms this app is sold
+ * under on the App Store - and only there. It says nothing to someone who
+ * bought through Google Play, so on Android the link is not drawn rather than
+ * pointed at a document that does not bind either side. Play does not ask for
+ * a terms link beside a subscription; it asks for the price, the period, the
+ * renewal and how to cancel, which `termsLine` carries.
+ */
 const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const ON_GOOGLE = Platform.OS === 'android';
 const PRIVACY_URL = 'https://kaanipek.github.io/bulksift/privacy.html';
 
 const HEADLINE: Record<PaywallReason, { title: string; sub: string }> = {
@@ -300,7 +311,7 @@ export default function Paywall({
               disabled={busy || !canBuy}
             />
             {canBuy && picked ? (
-              <Text style={styles.terms}>{termsLine(picked)}</Text>
+              <Text style={styles.terms}>{termsLine(picked, ON_GOOGLE ? 'google' : 'apple')}</Text>
             ) : null}
             {!canBuy && !entitlement.pro ? (
               <Text style={styles.pending}>
@@ -328,10 +339,14 @@ export default function Paywall({
 
           {/* Required beside a subscription, and reachable before buying one. */}
           <View style={styles.legal}>
-            <Pressable onPress={() => void Linking.openURL(TERMS_URL)} hitSlop={8}>
-              <Text style={styles.legalText}>Terms of Use</Text>
-            </Pressable>
-            <Text style={styles.legalDot}>·</Text>
+            {ON_GOOGLE ? null : (
+              <>
+                <Pressable onPress={() => void Linking.openURL(TERMS_URL)} hitSlop={8}>
+                  <Text style={styles.legalText}>Terms of Use</Text>
+                </Pressable>
+                <Text style={styles.legalDot}>·</Text>
+              </>
+            )}
             <Pressable onPress={() => void Linking.openURL(PRIVACY_URL)} hitSlop={8}>
               <Text style={styles.legalText}>Privacy Policy</Text>
             </Pressable>

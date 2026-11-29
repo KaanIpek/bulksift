@@ -109,7 +109,8 @@ export default function SettingsScreen({
   captureNote: string | null;
   showDiag: boolean;
   onToggleDiag: () => void;
-  onRunSelfTest: () => void;
+  /** Absent in a build that does not contain the self-test; the row is then not drawn. */
+  onRunSelfTest?: () => void;
   selfTest: string[] | null;
 }) {
   const [account, setAccount] = useState<Account | null>(currentAccount());
@@ -187,7 +188,8 @@ export default function SettingsScreen({
     const r = await restore();
     if (!r.ok) { setNote(r.reason ?? 'Nothing to restore.'); return; }
     onProChanged(!!r.pro);
-    setNote(r.pro ? 'Pro restored.' : 'Nothing to restore on this Apple ID.');
+    setNote(r.pro ? 'Pro restored.'
+      : `Nothing to restore on this ${Platform.OS === 'android' ? 'Google account' : 'Apple ID'}.`);
   });
 
   return (
@@ -380,22 +382,24 @@ export default function SettingsScreen({
 
       <SectionLabel>Diagnostics</SectionLabel>
       <Card style={styles.card}>
-        {/*
-          * Here so App Review can test recognition without owning a card. It
-          * replays frames bundled in the app through the real engine, which
-          * also makes it the fastest way to tell a broken install from bad
-          * light.
-          */}
         <Row
           label="Engine readout on the scan screen"
           value={showDiag ? 'On' : 'Off'}
           onPress={onToggleDiag}
         />
-        <Row
-          label="Run engine self-test"
-          onPress={onRunSelfTest}
-          tone="accent"
-        />
+        {/*
+          * Replays frames bundled in the app through the real engine. Only
+          * drawn where those frames and the test are actually in the bundle,
+          * which today means development builds - see `canSelfTest` in App.tsx
+          * for what happened when it was drawn everywhere.
+          */}
+        {onRunSelfTest ? (
+          <Row
+            label="Run engine self-test"
+            onPress={onRunSelfTest}
+            tone="accent"
+          />
+        ) : null}
         {/*
           * Saves the card exactly as the engine rectified it, so a read that
           * fails on a real table can be measured rather than guessed at. Four
@@ -418,9 +422,11 @@ export default function SettingsScreen({
           </View>
         ) : null}
       </Card>
-      <Text style={styles.hint}>
-        Replays card frames bundled in the app. No camera and no cards needed.
-      </Text>
+      {onRunSelfTest ? (
+        <Text style={styles.hint}>
+          Replays card frames bundled in the app. No camera and no cards needed.
+        </Text>
+      ) : null}
 
       <SectionLabel>About</SectionLabel>
       <Card style={styles.card}>
@@ -436,14 +442,18 @@ export default function SettingsScreen({
         <Row
           label="Support"
           onPress={() => void Linking.openURL('https://kaanipek.github.io/bulksift/support.html')}
+          last={Platform.OS === 'android'}
         />
-        <Row
-          label="Terms of use"
-          onPress={() => void Linking.openURL(
-            'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
-          )}
-          last
-        />
+        {/* Apple's standard licence; it does not apply to a Play install. See Paywall.tsx. */}
+        {Platform.OS === 'android' ? null : (
+          <Row
+            label="Terms of use"
+            onPress={() => void Linking.openURL(
+              'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+            )}
+            last
+          />
+        )}
       </Card>
 
       {note ? (

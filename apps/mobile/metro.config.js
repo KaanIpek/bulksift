@@ -36,7 +36,10 @@ const defaultResolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // context.dev is Metro's own flag and is set correctly by the Gradle bundle
   // task; NODE_ENV is not reliably 'production' there.
-  const isDev = context.dev !== false || process.env.NODE_ENV === 'development';
+  // EXPO_PUBLIC_SELF_TEST=1 is the one deliberate exception: a release build
+  // made to run the self-test on a device (see RUN_SELF_TEST in ScannerScreen).
+  const isDev = context.dev !== false || process.env.NODE_ENV === 'development'
+    || process.env.EXPO_PUBLIC_SELF_TEST === '1';
   if (!isDev && DEV_ONLY.test(moduleName)) {
     return { type: 'empty' };
   }

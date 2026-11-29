@@ -46,14 +46,24 @@ export const CREDIT_PACKS: Record<string, number> = {
 export const PRO_ENTITLEMENT = 'pro';
 
 /**
- * The RevenueCat public API key for iOS.
+ * The RevenueCat public API keys, one per store.
  *
- * Null until the project exists. Everything below then reports itself
- * unavailable rather than throwing, and the paywall says so instead of showing
- * buttons that do nothing - which is the difference between "not finished" and
- * "broken".
+ * Null until that store's app exists in the RevenueCat project. Everything
+ * below then reports itself unavailable rather than throwing, and the paywall
+ * says so instead of showing buttons that do nothing - which is the difference
+ * between "not finished" and "broken".
+ *
+ * The Android key is null because there is nothing for it to name yet: a
+ * RevenueCat Google Play app needs a Play Console app with the products in it
+ * and a service-account credential. Configuring the Android SDK with the iOS
+ * key does not fail loudly - it returns an empty offering - so the two are
+ * kept apart here rather than "one key for now".
  */
 export const REVENUECAT_IOS_KEY: string | null = 'appl_kZWgGrhmMquthonPjJoSyxgmJUw';
+export const REVENUECAT_ANDROID_KEY: string | null = null;
+
+const REVENUECAT_KEY: string | null =
+  Platform.OS === 'android' ? REVENUECAT_ANDROID_KEY : REVENUECAT_IOS_KEY;
 
 export type StoreState = 'unavailable' | 'ready';
 
@@ -92,7 +102,7 @@ let configured = false;
 
 function sdk(): RC | null {
   if (rc) return rc;
-  if (Platform.OS === 'web' || !REVENUECAT_IOS_KEY) return null;
+  if (Platform.OS === 'web' || !REVENUECAT_KEY) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
     rc = purchasesSdk<RC>();
@@ -108,7 +118,7 @@ export async function configure(): Promise<void> {
   const p = sdk();
   if (!p || configured) return;
   try {
-    await p.configure({ apiKey: REVENUECAT_IOS_KEY as string });
+    await p.configure({ apiKey: REVENUECAT_KEY as string });
     configured = true;
   } catch {
     configured = false;

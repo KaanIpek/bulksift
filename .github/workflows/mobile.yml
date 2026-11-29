@@ -36,6 +36,10 @@ on:
         description: 'Also build the Android app bundle'
         type: boolean
         default: false
+      build_ios:
+        description: 'Build the iOS app (switch off for an Android-only run)'
+        type: boolean
+        default: true
   push:
     tags:
       - 'v*'
@@ -54,6 +58,8 @@ jobs:
     # Off by default: the immediate need is TestFlight, and a red Android job
     # next to a green iOS one teaches you to ignore the red.
     if: ${{ inputs.build_android }}
+    # TRIAL BRANCH ONLY - a failed trial must not mail the owner. Not on main.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -72,6 +78,16 @@ jobs:
       - name: Stage the card index into the app bundle
         run: node apps/mobile/scripts/sync-data.mjs
 
+      # Play wants every upload's version code HIGHER than the last, exactly as
+      # Apple does with build numbers - and Expo's default is a constant 1. Same
+      # cure as the iOS job, same offset, so "build 146" means one commit on
+      # both stores. Rewritten on the runner only.
+      - name: Stamp the version code
+        working-directory: apps/mobile
+        env:
+          RUN: ${{ github.run_number }}
+        run: node -e "const fs=require('fs'),p='app.json',a=JSON.parse(fs.readFileSync(p,'utf8'));a.expo.android=a.expo.android||{};a.expo.android.versionCode=Number(process.env.RUN)+100;fs.writeFileSync(p,JSON.stringify(a,null,2));console.log('version code '+a.expo.android.versionCode+' of '+a.expo.version);"
+
       - name: Generate the native project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --clean --no-install
@@ -83,10 +99,15 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > apps/mobile/android/upload.jks
+            printf '%s' "$KEYSTORE_B64" | tr -dc 'A-Za-z0-9+/=' | base64 -d > apps/mobile/android/upload.jks
           fi
 
-      - name: Build
+      # Always the bundle: an .aab is the only thing Play accepts, so it is the
+      # only thing worth proving builds. Without an upload key it comes out
+      # signed with the template's debug key - good for every check below and
+      # for nothing else. Play refuses a debug-signed bundle at upload, by name,
+      # so it cannot be shipped by mistake.
+      - name: Build the app bundle
         working-directory: apps/mobile/android
         run: |
           if [ -f upload.jks ]; then
@@ -96,17 +117,67 @@ jobs:
               -Pandroid.injected.signing.key.alias='${{ secrets.ANDROID_KEY_ALIAS }}' \
               -Pandroid.injected.signing.key.password='${{ secrets.ANDROID_KEY_PASSWORD }}'
           else
-            echo "No upload key configured - building an unsigned APK for testing."
-            ./gradlew :app:assembleRelease -x lint -x test
+            echo "::warning::No upload key configured - this bundle is DEBUG-SIGNED and cannot be uploaded to Play."
+            ./gradlew :app:bundleRelease -x lint -x test
           fi
+
+      # Two things Play decides on, read out of the artifact rather than
+      # assumed from the config.
+      #
+      # 1. 16 KB pages. An app that targets Android 15 or later is refused
+      #    unless every 64-bit .so in it has its loadable segments aligned to
+      #    16 KB. One prebuilt library from one dependency is enough to fail,
+      #    and nothing local says so - so each one is opened and its ELF
+      #    program headers are read. This FAILS the job.
+      # 2. Permissions. Libraries add their own to the merged manifest, and the
+      #    Data safety form has to answer for all of them. This only PRINTS:
+      #    the list is read by a person.
+      - name: Check the bundle - 16 KB alignment, permissions
+        working-directory: apps/mobile/android
+        run: |
+          python3 - <<'PY'
+          import glob, struct, sys, zipfile
+          aab = glob.glob('app/build/outputs/bundle/release/*.aab')[0]
+          z = zipfile.ZipFile(aab)
+          bad, seen = [], 0
+          for name in z.namelist():
+              if not name.endswith('.so'):
+                  continue
+              abi = name.split('/')[-2]
+              if abi not in ('arm64-v8a', 'x86_64'):
+                  continue
+              d = z.read(name)
+              if d[:4] != b'\x7fELF' or d[4] != 2:
+                  bad.append((name, 'not a 64-bit ELF')); continue
+              phoff, = struct.unpack_from('<Q', d, 0x20)
+              phentsize, phnum = struct.unpack_from('<HH', d, 0x36)
+              aligns = []
+              for i in range(phnum):
+                  o = phoff + i * phentsize
+                  ptype, = struct.unpack_from('<I', d, o)
+                  if ptype == 1:  # PT_LOAD
+                      aligns.append(struct.unpack_from('<Q', d, o + 0x30)[0])
+              seen += 1
+              if not aligns or min(aligns) < 16384:
+                  bad.append((name, 'LOAD alignment %s' % sorted(set(aligns))))
+          print(f'{aab}: {seen} 64-bit libraries read, {len(bad)} not aligned for 16 KB')
+          for name, why in bad:
+              print(f'::error::{name}: {why} - Play requires 16 KB')
+          if not seen:
+              print('::error::no 64-bit libraries found in the bundle'); sys.exit(1)
+          sys.exit(1 if bad else 0)
+          PY
+          echo "--- permissions in the merged manifest ---"
+          grep -rhoE '<uses-permission[^>]*android:name="[^"]+"' \
+            app/build/intermediates/merged_manifests/release/ \
+            | sed -E 's/.*android:name="([^"]+)"/\1/' | sort -u
+          ls -la app/build/outputs/bundle/release/
 
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: |
-            apps/mobile/android/app/build/outputs/bundle/release/*.aab
-            apps/mobile/android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          path: apps/mobile/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
 
   # -------------------------------------------------------------------- ios
   ios:
@@ -115,6 +186,10 @@ jobs:
     # row on builds 137-140. Expo SDK 56 needs two fixes to archive here, both in
     # apps/mobile/plugins/withXcode27Pods.js, plus expo-modules-jsi 56.0.13 or later.
     runs-on: xcode-27
+    # A tag push carries no inputs at all, and must still build iOS - so the
+    # test is on the event first. `inputs.build_ios != false` would not do: an
+    # absent input compares equal to false in an Actions expression.
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios }}
     steps:
       - uses: actions/checkout@v4
 

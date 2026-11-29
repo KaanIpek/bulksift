@@ -25,14 +25,37 @@ import { Platform } from 'react-native';
 import { adsSdk, trackingSdk } from './native';
 
 /**
- * The AdMob rewarded unit.
+ * The AdMob rewarded unit, one per platform - AdMob counts an iOS app and an
+ * Android app as two apps, and a unit belongs to exactly one of them.
  *
  * Null until a real unit exists in an AdMob account. Test units are not shipped
  * as a fallback: a build that quietly serves Google's test creative to real
  * users earns nothing and looks broken, and a build that serves nothing at all
  * can at least say so on the paywall.
+ *
+ * ANDROID IS NULL, AND THREE THINGS HAVE TO CHANGE TOGETHER TO FILL IT IN.
+ * The Android half of the SDK reads its app id from the manifest in a content
+ * provider, before any JavaScript runs, and throws if it is not there: the app
+ * dies on the splash screen. So while there is no Android app in AdMob the
+ * library is left out of the Android build altogether
+ * (`expo.autolinking.android.exclude` in package.json), and this constant is
+ * what stops the code below from reaching for it. To turn ads on for Android:
+ * put the unit here, put `androidAppId` beside `iosAppId` in app.json, and
+ * delete that exclude. Any one without the other two is either a crash at
+ * launch or a button that does nothing.
+ *
+ * The exclude is in package.json and not in a react-native.config.js because
+ * the latter does not work for this library: Expo's autolinking merges
+ * `platforms: { android: null }` into the library's own config with a deep
+ * merge that treats null as "no keys to copy", so the library stays linked and
+ * nothing says so. Measured on SDK 56 - the Gradle log still configured
+ * `:react-native-google-mobile-ads`.
  */
-export const REWARDED_UNIT_ID: string | null = 'ca-app-pub-8253427588583765/6328673968';
+const REWARDED_UNIT_IOS: string | null = 'ca-app-pub-8253427588583765/6328673968';
+const REWARDED_UNIT_ANDROID: string | null = null;
+
+export const REWARDED_UNIT_ID: string | null =
+  Platform.OS === 'android' ? REWARDED_UNIT_ANDROID : REWARDED_UNIT_IOS;
 
 /** How long to wait for a video before giving up and telling the user. */
 const LOAD_TIMEOUT_MS = 12_000;

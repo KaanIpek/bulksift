@@ -152,7 +152,22 @@ export default function App() {
    * build - it used to run only under __DEV__, which meant the one audience
    * that cannot test this app with real cards was also the one audience that
    * could not run it.
+   *
+   * THAT WAS NEVER TRUE OF A RELEASE BUILD, and for three builds nobody knew.
+   * metro.config.js resolves ./src/selfTest to an empty module in a production
+   * bundle (the test frames are 6 MB, and gitignored, so CI could not bundle
+   * them if it tried). The import below is then `undefined`, the button was
+   * drawn anyway, and pressing it called undefined: an uncaught TypeError in a
+   * touch handler, which in a release build ends the process. The review notes
+   * sent the reviewer to that button by name. Found 2026-11-29 by reading the
+   * strings of a shipped bundle - "Run engine self-test" was in it and nothing
+   * from selfTest.ts was.
+   *
+   * So the button now exists only where the code behind it does. Whether a
+   * release build should carry frames - and so real card photographs - is a
+   * separate decision that has not been made; see CLAUDE.md.
    */
+  const canSelfTest = typeof runSelfTest === 'function';
   const [selfTest, setSelfTest] = useState<string[] | null>(null);
   /*
    * Waiting for the scanner to hand back one rectified card.
@@ -934,7 +949,7 @@ export default function App() {
             captureNote={captureNote}
             showDiag={showDiag}
             onToggleDiag={() => setShowDiag((v) => !v)}
-            onRunSelfTest={() => {
+            onRunSelfTest={!canSelfTest ? undefined : () => {
               if (!engine) return;
               setSelfTest(['running…']);
               void runSelfTest(engine.scanner)

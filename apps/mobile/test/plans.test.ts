@@ -88,6 +88,10 @@ for (const p of [monthly, yearly, weekly]) {
 check('trial terms say what is charged afterwards',
   termsLine(weekly).startsWith('Free for 3 days, then $4.99 every week.'), termsLine(weekly));
 check('no trial, no mention of one', !/free/i.test(termsLine(monthly)));
+check('a Play subscriber is sent to Play, not to the App Store',
+  /Google Play/.test(termsLine(monthly, 'google')) && !/App Store/.test(termsLine(monthly, 'google'))
+  && /App Store/.test(termsLine(monthly)) && !/Google/.test(termsLine(monthly)),
+  termsLine(monthly, 'google'));
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
